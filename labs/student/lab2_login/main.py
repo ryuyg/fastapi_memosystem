@@ -95,7 +95,7 @@ class UserLogin(BaseModel):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
     pass  # TODO: username: str, password: str
     username: str
-    ppassword: str
+    password: str
 
 # 메모 모델과 스키마 (LAB 1 과 동일)
 class Memo(Base):
@@ -143,8 +143,11 @@ def get_db():
 def signup(signup_data: UserCreate, db: Session = Depends(get_db)):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
     hashed = get_password_hash(signup_data.password)
-    User(username=signup_data.username, email=signup_data.email, hashed_password=hashed)
-    return {"message": "Account created successfully", "user_id":}
+    new_user=User(username=signup_data.username, email=signup_data.email, hashed_password=hashed)
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)    
+    return {"message": "Account created successfully", "user_id": new_user.id}
 
 
 # ---------------------------------------------------------------
@@ -159,8 +162,12 @@ def signup(signup_data: UserCreate, db: Session = Depends(get_db)):
 @app.post("/login")
 def login(request: Request, signin_data: UserLogin, db: Session = Depends(get_db)):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
-    raise NotImplementedError("STEP 5: 로그인")
-
+    user = db.query(User).filter(User.username == signin_data.username).first()
+    if user:
+        if verify_password(signin_data.password, user.hashed_password):
+            request.session["username"] = user.username
+            return {"message": "Logged in successfully"}
+    raise HTTPException(status_code=401, detail="Invalid credentials")
 
 # ---------------------------------------------------------------
 # [STEP 6] 로그아웃   POST /logout
@@ -170,8 +177,8 @@ def login(request: Request, signin_data: UserLogin, db: Session = Depends(get_db
 @app.post("/logout")
 async def logout(request: Request):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
-    raise NotImplementedError("STEP 6: 로그아웃")
-
+    request.session.pop("username", None)  
+    return {"message": "Logged out successfully"}
 
 # ---------------------------------------------------------------
 # [STEP 7] 내 정보   GET /me   (로그인 상태 확인용)
@@ -181,7 +188,11 @@ async def logout(request: Request):
 @app.get("/me")
 async def me(request: Request):
     # ===== TODO: 이 부분을 완성하세요 (위 설명의 순서를 따라가세요) =====
-    raise NotImplementedError("STEP 7: 세션에서 username 꺼내기")
+    username = request.session.get("username")
+    if username is None:
+        raise HTTPException(status_code=401, detail="Not authorized")
+    return {"username" : username}
+
 
 
 # ---------------------------------------------------------------
